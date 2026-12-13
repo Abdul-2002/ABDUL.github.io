@@ -208,9 +208,7 @@ async function boot() {
     const track = $('.work-track');
     const dist = () => Math.max(0, track.scrollWidth - innerWidth);
     workTween = gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: '#work', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: reduce ? true : 0.8, invalidateOnRefresh: true } });
-    gsap.set('.card-media', { scale: 1.14 });
-    $$('.card-media').forEach(cv => gsap.fromTo(cv, { xPercent: -6 }, { xPercent: 6, ease: 'none', scrollTrigger: { trigger: cv.parentElement, containerAnimation: workTween, start: 'left right', end: 'right left', scrub: true } }));
-    return () => { workTween = null; gsap.set('.card-media', { clearProps: 'all' }); };
+    return () => { workTween = null; };
   });
   let manTween = null, manP = 0;
   SplitText.create($('.manifesto'), {
@@ -234,15 +232,17 @@ async function boot() {
   const off = mountOff(false);
 
   /* ----- headings, reveals, numbers ----- */
-  $$('[data-split]').forEach(el => SplitText.create(el, {
+  // with reduced motion the headings and blocks simply show, so nothing can stay hidden
+  if (!reduce) $$('[data-split]').forEach(el => SplitText.create(el, {
     type: 'lines', mask: 'lines', linesClass: 'ln', autoSplit: true,
     onSplit(self) { return gsap.from(self.lines, { yPercent: 110, duration: 1.1, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: el, start: 'top 85%', once: true } }); },
   }));
-  gsap.set('[data-reveal]', { opacity: 0 });
-  ScrollTrigger.batch('[data-reveal]', { start: 'top 88%', once: true, onEnter: (b) => gsap.fromTo(b, { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: 0.08, overwrite: true }) });
+  if (!reduce) gsap.set('[data-reveal]', { opacity: 0 });
+  if (!reduce) ScrollTrigger.batch('[data-reveal]', { start: 'top 88%', once: true, onEnter: (b) => gsap.fromTo(b, { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: 0.08, overwrite: true }) });
   ScrollTrigger.batch('.card', { start: 'top 90%', once: true, onEnter: (b) => isNarrow() && gsap.fromTo(b, { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 1, ease: 'expo.out' }) });
   $$('[data-count]').forEach(el => {
     const end = +el.dataset.count, dec = +(el.dataset.dec || 0), suf = el.dataset.suffix || '';
+    if (reduce) { el.textContent = end.toFixed(dec) + suf; return; }
     ScrollTrigger.create({ trigger: el, start: 'top 90%', once: true, onEnter: () => { const o = { v: 0 }; gsap.to(o, { v: end, duration: 1.6, ease: 'power3.out', onUpdate: () => { el.textContent = o.v.toFixed(dec) + suf; } }); } });
   });
 
