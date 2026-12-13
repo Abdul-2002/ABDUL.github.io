@@ -198,9 +198,8 @@ async function boot() {
     });
     // the year ticks through every year in between while the film moves
     if (q > START - 0.02) {
-      // at rest the chapter shows its span (2017-18); while the tree grows it counts the years in between
-      const y0 = ci > 0 ? years[ci - 1] : years[0], y1 = years[ci];
-      setYear(ct >= MOVE - 0.02 ? chs[ci].dataset.range : String(Math.round(y0 + (y1 - y0) * smooth(0, MOVE, ct))));
+      // each chapter shows its span (2017-18), changing once as the next chapter begins
+      setYear(chs[ci].dataset.range);
     }
     // the film dims at the end, handing over to the brain
     dimEl.style.opacity = String(smooth(0.955, 1, q) * 0.85);
