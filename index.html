@@ -58,7 +58,7 @@ main,.top,footer{position:relative;z-index:2}
 .btn-solid::before{background:var(--amber)}
 
 /* story: the opening and the timeline share one scroll-driven film of the tree growing */
-.story{position:relative;height:640vh}
+.story{position:relative;height:760vh}
 .story-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--void)}
 .story-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .story-shade{position:absolute;inset:0;pointer-events:none;
@@ -97,6 +97,16 @@ main,.top,footer{position:relative;z-index:2}
 .tl-points b{font-weight:600;color:var(--bone)}
 .certs{display:flex;flex-wrap:wrap;gap:8px;margin:1.1em 0 0;padding:0;list-style:none}
 .certs li,.tags li{font-size:13px;line-height:1;padding:8px 12px;border:1px solid var(--line-2);border-radius:999px;color:#d6d1c6;background:rgba(5,5,7,.4)}
+.story-dim{position:absolute;inset:0;background:var(--void);opacity:0;pointer-events:none}
+.detect{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;opacity:0;transform:scale(1.08);transition:opacity .25s,transform .35s var(--ease);
+  background:linear-gradient(var(--amber),var(--amber)) 0 0/14px 2px,linear-gradient(var(--amber),var(--amber)) 0 0/2px 14px,
+  linear-gradient(var(--amber),var(--amber)) 100% 0/14px 2px,linear-gradient(var(--amber),var(--amber)) 100% 0/2px 14px,
+  linear-gradient(var(--amber),var(--amber)) 0 100%/14px 2px,linear-gradient(var(--amber),var(--amber)) 0 100%/2px 14px,
+  linear-gradient(var(--amber),var(--amber)) 100% 100%/14px 2px,linear-gradient(var(--amber),var(--amber)) 100% 100%/2px 14px;
+  background-repeat:no-repeat;outline:1px solid rgba(242,176,74,.45)}
+.detect.on{opacity:1;transform:none}
+.detect-l{position:absolute;left:-1px;bottom:100%;margin-bottom:6px;padding:4px 7px;border-radius:3px;background:var(--amber);color:var(--void);font-size:12px;font-weight:600;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.detect-l b{font-weight:600;opacity:.75}
 .story-rail{position:absolute;right:var(--pad);top:50%;height:34vh;width:2px;background:var(--line);transform:translateY(-50%);opacity:0}
 .story-rail i{position:absolute;inset:0;background:var(--amber);transform-origin:top;transform:scaleY(var(--p,0))}
 .story-load{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);font-size:13px;color:var(--ash)}
@@ -252,6 +262,8 @@ main,.top,footer{position:relative;z-index:2}
 .contact .h2{font-size:clamp(44px,5.8vw,96px)}
 .mail{display:inline-flex;align-items:baseline;gap:14px;margin:6vh 0 0;font-weight:600;font-stretch:110%;font-size:clamp(20px,2.3vw,36px);text-decoration:none;border-bottom:2px solid var(--line-2);padding-bottom:6px;transition:border-color .4s,color .4s;overflow-wrap:anywhere}
 .mail:hover{border-color:var(--amber);color:var(--amber)}
+.local{margin:1.4em 0 0;font-size:clamp(16px,1.3vw,19px);color:#c9c4b9;font-variant-numeric:tabular-nums}
+.local time{color:var(--bone)}
 .contact-actions{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 0}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px;padding:12vh 0 26px;color:var(--ash);font-size:14px}
 .foot a{text-decoration:none}
@@ -307,7 +319,7 @@ html:not(.js) .veil{display:none}
   .brain-cap{display:none}
   body{font-size:16px}
   .nav a:not(.keep){display:none}
-  .story{height:560vh}
+  .story{height:680vh}
   .story-shade{background:linear-gradient(0deg,rgba(5,5,7,.96) 0%,rgba(5,5,7,calc(.55 + var(--shade,0)*.4)) 46%,rgba(5,5,7,0) 72%),linear-gradient(180deg,rgba(5,5,7,.55) 0%,rgba(5,5,7,0) 18%)}
   .hero-layer{display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:22px}
   .hero-copy{max-width:none;padding:0;order:3;align-self:stretch}
@@ -373,6 +385,7 @@ html:not(.js) .veil{display:none}
   <div class="story-pin">
     <canvas class="story-canvas" aria-hidden="true"></canvas>
     <div class="story-shade" aria-hidden="true"></div>
+    <div class="detect" aria-hidden="true"><span class="detect-l">Abdul <b>0.98</b></span></div>
     <div class="hero-layer">
       <div class="hero-copy">
         <p class="hero-role" data-rise>AI engineer for computer vision, generative and agentic AI</p>
@@ -444,6 +457,7 @@ html:not(.js) .veil{display:none}
       </ol>
     </div>
     <div class="story-rail" aria-hidden="true"><i></i></div>
+    <div class="story-dim" aria-hidden="true"></div>
   </div>
 </section>
 
@@ -588,6 +602,7 @@ html:not(.js) .veil{display:none}
   <div class="contact-shade" aria-hidden="true"></div>
   <div class="contact-in">
     <h2 class="h2" id="h-con" data-split>Let's build something that sees, reasons and acts.</h2>
+    <p class="local">It's <time>now</time> in Indore. I usually reply within a day.</p>
     <a class="mail" href="mailto:abdulazizsiddiqui2002@gmail.com" data-magnet>abdulazizsiddiqui2002@<wbr>gmail.com</a>
     <div class="contact-actions">
       <button class="btn btn-solid" type="button" data-copy="abdulazizsiddiqui2002@gmail.com">Copy email</button>
@@ -598,7 +613,7 @@ html:not(.js) .veil{display:none}
   </div>
   <footer class="foot">
     <span>© 2026 Abdul Aziz Siddiqui</span>
-    <span class="clock">India, <time></time></span>
+    <span>Indore, India</span>
     <a href="#top" data-top>Back to top</a>
   </footer>
 </section>

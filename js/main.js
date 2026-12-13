@@ -61,6 +61,7 @@ async function makeFilm(canvas) {
   const frames = new Array(count);
   const g = canvas.getContext('2d');
   let W = 0, H = 0, dpr = 1, drawn = -1, want = 0;
+  const geo = { x: 0, y: 0, w: 0, h: 0 };
   const pad = (n) => String(n).padStart(3, '0');
   // index of the stored frame closest to a source frame
   const at = (f) => { let lo = 0, hi = count - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (src[mid] <= f) lo = mid; else hi = mid; } return (f - src[lo] < src[hi] - f) ? lo : hi; };
@@ -110,10 +111,11 @@ async function makeFilm(canvas) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = '#050507'; g.fillRect(0, 0, W, H);
     g.drawImage(im, x, y, dw, dh);
+    geo.x = x; geo.y = y; geo.w = dw; geo.h = dh;
     if (frames[want]) drawn = want;
   }
   resize();
-  return { count, last, hello, loadAll, resize, draw, mobile };
+  return { count, last, hello, loadAll, resize, draw, mobile, geo };
 }
 
 /* ---------- boot ---------- */
@@ -144,7 +146,10 @@ async function boot() {
   const N = chs.length;
   // where each chapter sits on the scroll (0..1 across the story), and the film frame for each moment
   const START = 0.1, END = 0.94;
-  const chapterAt = (p) => Math.floor(clamp((p - START) / (END - START), 0, 0.9999) * N);
+  const MOVE = 0.35; // share of each chapter spent moving the film; the rest is a rest for reading
+  const key = (i) => film.hello + (film.last - film.hello) * (0.06 + 0.94 * (i + 1) / N); // frame where chapter i rests
+  const years = chs.map(li => +li.dataset.year);
+  const dimEl = $('.story-dim'), detect = $('.detect');
   let storyST = ScrollTrigger.create({ trigger: story, start: 'top top', end: 'bottom bottom' });
   let curYear = yearBox.textContent.trim(), curCh = -1;
   const setYear = (y) => {
@@ -164,7 +169,12 @@ async function boot() {
     const p = storyST.progress;
     pSmooth = reduce ? p : pSmooth + (p - pSmooth) * (1 - Math.exp(-dt * 9));
     const q = pSmooth;
-    const fScroll = film.hello + smooth(0.06, END, q) * (film.last - film.hello);
+    // the film moves between chapters and rests while a chapter is read
+    const span = (END - START) / N;
+    const ci = clamp(Math.floor((q - START) / span), 0, N - 1);
+    const ct = (q - START - span * ci) / span;
+    const fScroll = q < START ? key(-1) * smooth(0.04, START, q) + film.hello * (1 - smooth(0.04, START, q))
+      : key(ci - 1) + (key(ci) - key(ci - 1)) * smooth(0, MOVE, ct);
     const f = hello.done || q > 0.02 ? fScroll : hello.f;
     film.draw(f);
     // opening fades and lifts away
@@ -178,16 +188,49 @@ async function boot() {
     rail.style.opacity = String(inC);
     rail.style.setProperty('--p', clamp((q - START) / (END - START)).toFixed(4));
     shade.style.setProperty('--shade', String(Math.max(inC, 0)));
-    const span = (END - START) / N;
     chs.forEach((li, i) => {
-      const a = START + span * i, b = a + span;
-      const o = smooth(a - span * 0.05, a + span * 0.18, q) * (1 - smooth(b - span * 0.18, b + span * 0.05, q) * (i < N - 1 ? 1 : 0));
+      const t = (q - START - span * i) / span;
+      const fin = smooth(MOVE - 0.03, MOVE + 0.09, t), fout = i < N - 1 ? smooth(0.92, 1, t) : 0;
+      const o = fin * (1 - fout);
       li.style.opacity = String(o);
-      li.style.transform = `translateY(${((1 - o) * (q < a + span * 0.5 ? 24 : -24)).toFixed(1)}px)`;
+      li.style.transform = `translateY(${((1 - fin) * 18 - fout * 18).toFixed(1)}px)`;
       li.classList.toggle('on', o > 0.5);
     });
-    const c = chapterAt(q);
-    if (c !== curCh && q > START - 0.02) { curCh = c; setYear(chs[c].dataset.year); }
+    // the year ticks through every year in between while the film moves
+    if (q > START - 0.02) {
+      const y0 = ci > 0 ? years[ci - 1] : years[0], y1 = years[ci];
+      setYear(String(Math.round(y0 + (y1 - y0) * smooth(0, MOVE, ct))));
+    }
+    // the film dims at the end, handing over to the brain
+    dimEl.style.opacity = String(smooth(0.955, 1, q) * 0.85);
+    if (q > 0.03 && detect) detect.classList.remove('on');
+  }
+
+  // hero: when the cursor is over him, a detection box finds his face, the way his own vision models label people
+  if (finePointer && detect) {
+    // from face detection on the first frame of each film (normalised to the frame), widened to take in hair and chin
+    const FACE = film.mobile ? [0.461, 0.096, 0.249, 0.19] : [0.5965, 0.099, 0.0922, 0.19];
+    const BODY = film.mobile ? [0.257, 0.075, 0.893, 1] : [0.515, 0.08, 0.759, 1];
+    const score = detect.querySelector('b');
+    let shown = false, jitter = 0;
+    const pin = $('.story-pin');
+    pin.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const gm = film.geo;
+      const live = pSmooth < 0.02 && gm.w > 0 && !e.target.closest('a, button');
+      const bx = gm.x + BODY[0] * gm.w, by = gm.y + BODY[1] * gm.h, bx2 = gm.x + BODY[2] * gm.w, by2 = gm.y + BODY[3] * gm.h;
+      const over = live && e.clientX > bx && e.clientX < bx2 && e.clientY > by && e.clientY < by2;
+      if (over && !shown) {
+        detect.style.left = (gm.x + FACE[0] * gm.w).toFixed(1) + 'px';
+        detect.style.top = (gm.y + FACE[1] * gm.h).toFixed(1) + 'px';
+        detect.style.width = (FACE[2] * gm.w).toFixed(1) + 'px';
+        detect.style.height = (FACE[3] * gm.h).toFixed(1) + 'px';
+        jitter = setInterval(() => { score.textContent = (0.95 + Math.random() * 0.04).toFixed(2); }, 420);
+      }
+      if (!over && shown) clearInterval(jitter);
+      shown = over; detect.classList.toggle('on', over);
+    });
+    pin.addEventListener('pointerleave', () => { shown = false; clearInterval(jitter); detect.classList.remove('on'); });
   }
 
   // nav "Timeline" scrolls to the first chapter, not the top of the film
@@ -230,6 +273,12 @@ async function boot() {
   // the brain, the project films and the games are things people choose to interact with, so they run even when the system asks for reduced motion
   mountProjects({ lenis, reduce: false });
   const off = mountOff(false);
+
+  /* ----- handovers between sections ----- */
+  gsap.fromTo('.brain-canvas', { opacity: 0.08, scale: 0.94 }, { opacity: 1, scale: 1, ease: 'none', scrollTrigger: { trigger: '#about', start: 'top 85%', end: 'top top', scrub: true } });
+  mm.add('(min-width: 900px)', () => {
+    gsap.fromTo('.about-brain', { opacity: 1 }, { opacity: 0.1, ease: 'none', immediateRender: false, scrollTrigger: { trigger: '#work', start: 'top bottom', end: 'top 25%', scrub: true } });
+  });
 
   /* ----- headings, reveals, numbers ----- */
   // with reduced motion the headings and blocks simply show, so nothing can stay hidden
@@ -316,9 +365,13 @@ $$('[data-copy]').forEach(b => b.addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(b.dataset.copy); say('Email copied'); }
   catch { say('Copy failed. The address is ' + b.dataset.copy); }
 }));
-const clock = $('.clock time');
-const tick = () => { clock.textContent = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).format(new Date()) + ' IST'; };
-tick(); setInterval(tick, 20000);
+const clock = $('.local time');
+const tick = () => {
+  const d = new Date();
+  clock.textContent = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).format(d).replace(/\s?(am|pm)$/i, (m) => ' ' + m.trim().toLowerCase());
+  clock.dateTime = d.toISOString();
+};
+if (clock) { tick(); setInterval(tick, 15000); }
 
 if (finePointer && !reduce) {
   const c = $('.cursor');
