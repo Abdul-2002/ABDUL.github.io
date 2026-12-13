@@ -149,7 +149,7 @@ async function boot() {
   const MOVE = 0.35; // share of each chapter spent moving the film; the rest is a rest for reading
   const key = (i) => film.hello + (film.last - film.hello) * (0.06 + 0.94 * (i + 1) / N); // frame where chapter i rests
   const years = chs.map(li => +li.dataset.year);
-  const dimEl = $('.story-dim'), detect = $('.detect');
+  const dimEl = $('.story-dim');
   let storyST = ScrollTrigger.create({ trigger: story, start: 'top top', end: 'bottom bottom' });
   let curYear = yearBox.textContent.trim(), curCh = -1;
   const setYear = (y) => {
@@ -203,34 +203,6 @@ async function boot() {
     }
     // the film dims at the end, handing over to the brain
     dimEl.style.opacity = String(smooth(0.955, 1, q) * 0.85);
-    if (q > 0.03 && detect) detect.classList.remove('on');
-  }
-
-  // hero: when the cursor is over him, a detection box finds his face, the way his own vision models label people
-  if (finePointer && detect) {
-    // from face detection on the first frame of each film (normalised to the frame), widened to take in hair and chin
-    const FACE = film.mobile ? [0.461, 0.096, 0.249, 0.19] : [0.5965, 0.099, 0.0922, 0.19];
-    const BODY = film.mobile ? [0.257, 0.075, 0.893, 1] : [0.515, 0.08, 0.759, 1];
-    const score = detect.querySelector('b');
-    let shown = false, jitter = 0;
-    const pin = $('.story-pin');
-    pin.addEventListener('pointermove', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      const gm = film.geo;
-      const live = pSmooth < 0.02 && gm.w > 0 && !e.target.closest('a, button');
-      const bx = gm.x + BODY[0] * gm.w, by = gm.y + BODY[1] * gm.h, bx2 = gm.x + BODY[2] * gm.w, by2 = gm.y + BODY[3] * gm.h;
-      const over = live && e.clientX > bx && e.clientX < bx2 && e.clientY > by && e.clientY < by2;
-      if (over && !shown) {
-        detect.style.left = (gm.x + FACE[0] * gm.w).toFixed(1) + 'px';
-        detect.style.top = (gm.y + FACE[1] * gm.h).toFixed(1) + 'px';
-        detect.style.width = (FACE[2] * gm.w).toFixed(1) + 'px';
-        detect.style.height = (FACE[3] * gm.h).toFixed(1) + 'px';
-        jitter = setInterval(() => { score.textContent = (0.95 + Math.random() * 0.04).toFixed(2); }, 420);
-      }
-      if (!over && shown) clearInterval(jitter);
-      shown = over; detect.classList.toggle('on', over);
-    });
-    pin.addEventListener('pointerleave', () => { shown = false; clearInterval(jitter); detect.classList.remove('on'); });
   }
 
   // nav "Timeline" scrolls to the first chapter, not the top of the film
