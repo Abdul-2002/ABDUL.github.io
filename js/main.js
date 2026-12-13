@@ -146,9 +146,6 @@ async function boot() {
   const N = chs.length;
   // where each chapter sits on the scroll (0..1 across the story), and the film frame for each moment
   const START = 0.1, END = 0.94;
-  const MOVE = 0.35; // share of each chapter spent moving the film; the rest is a rest for reading
-  const key = (i) => film.hello + (film.last - film.hello) * (0.06 + 0.94 * (i + 1) / N); // frame where chapter i rests
-  const years = chs.map(li => +li.dataset.year);
   const dimEl = $('.story-dim');
   let storyST = ScrollTrigger.create({ trigger: story, start: 'top top', end: 'bottom bottom' });
   let curYear = yearBox.textContent.trim(), curCh = -1;
@@ -169,12 +166,10 @@ async function boot() {
     const p = storyST.progress;
     pSmooth = reduce ? p : pSmooth + (p - pSmooth) * (1 - Math.exp(-dt * 9));
     const q = pSmooth;
-    // the film moves between chapters and rests while a chapter is read
+    // the film grows the tree steadily as you scroll
     const span = (END - START) / N;
     const ci = clamp(Math.floor((q - START) / span), 0, N - 1);
-    const ct = (q - START - span * ci) / span;
-    const fScroll = q < START ? key(-1) * smooth(0.04, START, q) + film.hello * (1 - smooth(0.04, START, q))
-      : key(ci - 1) + (key(ci) - key(ci - 1)) * smooth(0, MOVE, ct);
+    const fScroll = film.hello + smooth(0.06, END, q) * (film.last - film.hello);
     const f = hello.done || q > 0.02 ? fScroll : hello.f;
     film.draw(f);
     // opening fades and lifts away
@@ -189,14 +184,12 @@ async function boot() {
     rail.style.setProperty('--p', clamp((q - START) / (END - START)).toFixed(4));
     shade.style.setProperty('--shade', String(Math.max(inC, 0)));
     chs.forEach((li, i) => {
-      const t = (q - START - span * i) / span;
-      const fin = smooth(MOVE - 0.03, MOVE + 0.09, t), fout = i < N - 1 ? smooth(0.92, 1, t) : 0;
-      const o = fin * (1 - fout);
+      const a = START + span * i, b = a + span;
+      const o = smooth(a - span * 0.05, a + span * 0.18, q) * (1 - smooth(b - span * 0.18, b + span * 0.05, q) * (i < N - 1 ? 1 : 0));
       li.style.opacity = String(o);
-      li.style.transform = `translateY(${((1 - fin) * 18 - fout * 18).toFixed(1)}px)`;
+      li.style.transform = `translateY(${((1 - o) * (q < a + span * 0.5 ? 24 : -24)).toFixed(1)}px)`;
       li.classList.toggle('on', o > 0.5);
     });
-    // the year ticks through every year in between while the film moves
     if (q > START - 0.02) {
       // each chapter shows its span (2017-18), changing once as the next chapter begins
       setYear(chs[ci].dataset.range);
