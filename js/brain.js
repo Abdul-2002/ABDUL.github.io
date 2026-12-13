@@ -44,10 +44,9 @@ function scatter(n) {
 }
 
 const VS_POINT = `
-attribute vec3 aPos; attribute vec3 aInit; attribute vec3 aNrm; attribute vec2 aInfo; attribute vec2 aLion; attribute vec3 aRoot;
+attribute vec3 aPos; attribute vec3 aInit; attribute vec3 aNrm; attribute vec2 aInfo;
 uniform mat3 uR; uniform vec2 uCenter; uniform float uScale; uniform float uTrain; uniform float uTime;
 uniform vec2 uMouse; uniform float uHover; uniform vec3 uWave; uniform float uDpr; uniform float uSize; uniform float uGain; uniform float uFire; uniform float uGlam; uniform float uOn;
-uniform float uDense; uniform float uLift; uniform float uSeed; uniform float uFall; uniform float uRoot; uniform float uAlpha; uniform vec4 uGeo; uniform vec2 uLand; uniform float uSeedR;
 varying float vB; varying float vHot;
 void main(){
   float seed = aInfo.y;
@@ -75,36 +74,9 @@ void main(){
   float wave = pow(0.5 + 0.5 * sin(uTime * 1.4 - (q.x * 2.4 + q.y * 1.6)), 6.0);
   float blink = step(0.64, fract(sin(seed * 91.7 + floor(uTime * 0.8 + seed * 3.0) * 12.9898) * 43758.5453));
   vHot = h + ring + fire * 1.4 + uGlam * uOn * (wave * 0.7 + blink * 0.55);
-  vB = (b * uGain + vHot * 1.1) * uDense;
-  float size = (uSize * (0.75 + 0.7 * depth) + vHot * 2.5 * uDpr) * persp;
-  // the journey: from the lion on his hoodie, into the brain, down into a seed, out into the roots
-  float kl = 1.0 - smoothstep(seed * 0.45, seed * 0.45 + 0.55, uLift);
-  vec2 lionSp = uGeo.xy + aLion * uGeo.zw;
-  float fl = 1.0 - kl;
-  vec2 arc = vec2(0.35 + 0.65 * fract(seed * 17.0), -0.25 + 0.7 * sin(seed * 31.0)) * sin(3.14159 * fl) * (50.0 + 130.0 * fract(seed * 7.3)) * uDpr;
-  sp = mix(sp, lionSp, kl) + arc * step(0.001, kl) * step(kl, 0.999);
-  float ks = smoothstep(seed * 0.4, seed * 0.4 + 0.6, uSeed);
-  vec2 seedC = mix(uCenter, uLand, uFall * uFall);
-  vec2 dir = normalize(aInit.xy + vec2(0.0001));
-  float rr = sqrt(fract(seed * 13.7));
-  vec2 seedSp = seedC + dir * rr * vec2(0.62, 1.0) * uSeedR * (1.0 + 0.08 * sin(uTime * 3.2)) + dir * pow(fract(seed * 5.9), 6.0) * uSeedR * 1.6;
-  sp = mix(sp, seedSp, ks);
-  float kr = smoothstep(aRoot.z * 0.7, aRoot.z * 0.7 + 0.3, uRoot);
-  vec2 rootSp = uGeo.xy + aRoot.xy * uGeo.zw;
-  sp = mix(sp, rootSp, kr);
-  float shimmer = 0.75 + 0.25 * sin(uTime * 2.2 + seed * 50.0);
-  vB = mix(vB, 0.95 * shimmer, kl);
-  vHot = mix(vHot, 0.0, kl);
-  float pulse = 0.5 + 0.5 * sin(uTime * 3.2);
-  vB = mix(vB, (0.05 + 0.03 * pulse) * (0.6 + 0.8 * fract(seed * 3.1)), ks * (1.0 - kr));
-  vHot = mix(vHot, 0.35, ks * (1.0 - kr));
-  vB = mix(vB, 1.05 * shimmer, kr);
-  vHot = mix(vHot, 0.25, kr);
-  vB *= uAlpha;
-  size = mix(size, 1.7 * uDpr, max(kl, kr));
-  size = mix(size, 1.4 * uDpr, ks * (1.0 - kr));
+  vB = b * uGain + vHot * 1.1;
   gl_Position = vec4((sp / (0.5 * uRes) - 1.0) * vec2(1.0, -1.0), 0.0, 1.0);
-  gl_PointSize = size;
+  gl_PointSize = (uSize * (0.75 + 0.7 * depth) + vHot * 2.5 * uDpr) * persp;
 }`;
 
 const FS_POINT = `
@@ -166,9 +138,7 @@ export async function mountBrain(canvas, opts = {}) {
   const init = scatter(B.n);
   const reduce = opts.reduce;
   const fine = matchMedia('(pointer: fine)').matches;
-  const state = { train: 0, hover: 0, mx: -9999, my: -9999, px: 0, py: 0, yawDrag: 0, vel: 0, drag: false, lastX: 0, wave: [-9999, -9999, -99], visible: false, gain: 0.5, fire: 0, speed: 0, glam: 0,
-    lift: 1, seedK: 0, fall: 0, root: 0, alpha: 1, geo: [0, 0, 1, 1], land: [0.5, 0.9] };
-  const layout = opts.layout || ((w, h) => ({ cx: w * 0.54, cy: h * 0.47, sc: Math.min(w * 0.37, h * 0.5) }));
+  const state = { train: 0, hover: 0, mx: -9999, my: -9999, px: 0, py: 0, yawDrag: 0, vel: 0, drag: false, lastX: 0, wave: [-9999, -9999, -99], visible: false, gain: 0.5, fire: 0, speed: 0, glam: 0 };
   let W = 1, H = 1, dpr = 1, time = 0;
 
   let gl = null;
@@ -195,14 +165,12 @@ export async function mountBrain(canvas, opts = {}) {
     for (let i = 0; i < B.n; i++) { info[i * 2] = B.gro[i]; info[i * 2 + 1] = B.seed[i]; }
     const mkb = (data) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return b; };
     buf.pos = mkb(B.pos); buf.init = mkb(init); buf.nrm = mkb(B.nrm); buf.info = mkb(info);
-    buf.lion = mkb(new Float32Array(B.n * 2)); buf.root = mkb(new Float32Array(B.n * 3));
     buf.idx = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, B.edges, gl.STATIC_DRAW);
     buf.pulse = gl.createBuffer(); pulses = new Float32Array(NP * 4);
   }
   function bindAttrs(p) {
     const a = (name, b, size) => { const loc = gl.getAttribLocation(p, name); if (loc < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); };
     a('aPos', buf.pos, 3); a('aInit', buf.init, 3); a('aNrm', buf.nrm, 3); a('aInfo', buf.info, 2);
-    if (buf.lion) { a('aLion', buf.lion, 2); a('aRoot', buf.root, 3); }
   }
   function common(p, R, cx, cy, sc) {
     gl.uniformMatrix3fv(p.u.uR, false, R); gl.uniform2f(p.u.uCenter, cx, cy); gl.uniform1f(p.u.uScale, sc);
@@ -254,10 +222,8 @@ export async function mountBrain(canvas, opts = {}) {
     const yaw = Math.PI / 2 + 0.55 * Math.sin(time * 0.13) + state.px * 0.35 + state.yawDrag;
     const pitch = 0.2 + state.py * 0.14;
     const R = rotation(yaw, pitch);
-    const L0 = layout(canvas.width, canvas.height);
-    const cx = L0.cx, cy = L0.cy, sc = L0.sc;
-    // links and travelling signals belong to the brain only, not to the lion, the seed or the roots
-    const brainOnly = Math.min(1, Math.max(0, (state.lift - 0.85) / 0.15)) * (1 - Math.min(1, state.seedK * 6)) * state.alpha;
+    const cx = canvas.width * 0.54, cy = canvas.height * 0.47;
+    const sc = Math.min(canvas.width * 0.37, canvas.height * 0.5);
     const trained = state.train > 0.92;
     // scrolling makes it fire harder; the glow builds as it trains
     state.speed *= Math.exp(-dt * 2.2);
@@ -278,19 +244,13 @@ export async function mountBrain(canvas, opts = {}) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
       // links
       gl.useProgram(progL); bindAttrs(progL); common(progL, R, cx, cy, sc);
-      gl.uniform1f(progL.u.uTrain, state.train); gl.uniform1f(progL.u.uLink, brainOnly); gl.uniform1f(progL.u.uGain, state.gain);
-      if (brainOnly > 0.01) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.idx); gl.drawElements(gl.LINES, B.e * 2, gl.UNSIGNED_SHORT, 0); }
+      gl.uniform1f(progL.u.uTrain, state.train); gl.uniform1f(progL.u.uLink, 1); gl.uniform1f(progL.u.uGain, state.gain);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.idx); gl.drawElements(gl.LINES, B.e * 2, gl.UNSIGNED_SHORT, 0);
       // neurons
       gl.useProgram(progP); bindAttrs(progP); common(progP, R, cx, cy, sc);
       gl.uniform1f(progP.u.uTrain, state.train); gl.uniform1f(progP.u.uTime, time); gl.uniform1f(progP.u.uGain, state.gain); gl.uniform1f(progP.u.uFire, state.fire); gl.uniform1f(progP.u.uGlam, state.glam); gl.uniform1f(progP.u.uOn, state.on ?? 1);
       gl.uniform3f(progP.u.uWave, state.wave[0] * dpr, state.wave[1] * dpr, state.wave[2]);
       gl.uniform1f(progP.u.uSize, 2.0 * dpr * Math.min(1.3, Math.max(0.8, sc / (360 * dpr))));
-      gl.uniform1f(progP.u.uDense, Math.min(1, Math.max(0.3, Math.pow(sc / dpr / 330, 1.1))));
-      gl.uniform1f(progP.u.uLift, state.lift); gl.uniform1f(progP.u.uSeed, state.seedK); gl.uniform1f(progP.u.uFall, state.fall);
-      gl.uniform1f(progP.u.uRoot, state.root); gl.uniform1f(progP.u.uAlpha, state.alpha);
-      gl.uniform4f(progP.u.uGeo, state.geo[0] * dpr, state.geo[1] * dpr, state.geo[2] * dpr, state.geo[3] * dpr);
-      gl.uniform2f(progP.u.uLand, (state.geo[0] + state.land[0] * state.geo[2]) * dpr, (state.geo[1] + state.land[1] * state.geo[3]) * dpr);
-      gl.uniform1f(progP.u.uSeedR, Math.max(12, Math.min(22, sc / dpr * 0.075)) * dpr);
       gl.drawArrays(gl.POINTS, 0, B.n);
       // signals
       let k = 0;
@@ -300,7 +260,7 @@ export async function mountBrain(canvas, opts = {}) {
         pulses[k++] = B.pos[a] + (B.pos[b] - B.pos[a]) * t; pulses[k++] = B.pos[a + 1] + (B.pos[b + 1] - B.pos[a + 1]) * t; pulses[k++] = B.pos[a + 2] + (B.pos[b + 2] - B.pos[a + 2]) * t;
         pulses[k++] = Math.min(1, w.hops / 3);
       }
-      if (k && brainOnly > 0.5) {
+      if (k) {
         gl.useProgram(progQ);
         for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
         gl.bindBuffer(gl.ARRAY_BUFFER, buf.pulse); gl.bufferData(gl.ARRAY_BUFFER, pulses.subarray(0, k), gl.DYNAMIC_DRAW);
@@ -314,8 +274,6 @@ export async function mountBrain(canvas, opts = {}) {
       for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
     } else if (g2) {
       g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, canvas.width, canvas.height);
-      canvas.style.opacity = String(brainOnly);
-      if (brainOnly < 0.01) return;
       g2.globalCompositeOperation = 'lighter';
       const tr = state.train, L = [-0.35, 0.55, 0.75], ln = Math.hypot(...L);
       const buckets = [[], [], [], [], []];
@@ -387,25 +345,9 @@ export async function mountBrain(canvas, opts = {}) {
     gl: !!gl,
     resize,
     setTrain(t) { state.train = Math.max(0, Math.min(1, t)); },
-    // where the points are on the journey: lift 0 = on the lion, 1 = in the brain; seed, fall, root 0..1; alpha overall
-    setJourney(j) { Object.assign(state, j); },
-    // film placement on screen (CSS px) so the lion and the roots line up with the film
-    setGeo(x, y, w, h) { state.geo = [x, y, w, h]; },
-    // per point: lion uv (n*2) and root uv plus delay (n*3), in the film frame; land = where the seed lands (uv)
-    setTargets(lion, root, land) {
-      state.land = land;
-      if (!gl) return;
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf.lion); gl.bufferData(gl.ARRAY_BUFFER, lion, gl.STATIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buf.root); gl.bufferData(gl.ARRAY_BUFFER, root, gl.STATIC_DRAW);
-    },
-    count: B.n,
     // scroll speed in px per frame-ish units; any movement makes it fire
     scroll(v) { state.speed = Math.min(2, Math.max(state.speed, Math.abs(v) / 40)); },
-    tick(dt) {
-      if (state.visible) { state.cleared = false; frame(Math.min(dt, 0.05)); return; }
-      // off stage: wipe the last drawing once, so nothing is left frozen over the film
-      if (!state.cleared) { state.cleared = true; if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } else if (g2) g2.clearRect(0, 0, canvas.width, canvas.height); }
-    },
+    tick(dt) { if (state.visible) frame(Math.min(dt, 0.05)); },
     setVisible(v) { state.visible = v; },
     still() { state.train = 1; frame(0.016); },
   };
