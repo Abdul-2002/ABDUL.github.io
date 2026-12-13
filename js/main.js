@@ -154,7 +154,7 @@ async function boot() {
   let curYear = yearBox.textContent.trim(), curCh = -1;
   const setYear = (y) => {
     if (y === curYear) return;
-    const down = +y > +curYear; curYear = y;
+    const down = parseInt(y, 10) > parseInt(curYear, 10) || (parseInt(y, 10) === parseInt(curYear, 10) && y.length > curYear.length); curYear = y;
     const spans = [...yearBox.querySelectorAll('span')];
     const old = spans.pop(); spans.forEach(sp => { gsap.killTweensOf(sp); sp.remove(); });
     const nu = document.createElement('span'); nu.textContent = y; yearBox.appendChild(nu);
@@ -198,8 +198,9 @@ async function boot() {
     });
     // the year ticks through every year in between while the film moves
     if (q > START - 0.02) {
+      // at rest the chapter shows its span (2017-18); while the tree grows it counts the years in between
       const y0 = ci > 0 ? years[ci - 1] : years[0], y1 = years[ci];
-      setYear(String(Math.round(y0 + (y1 - y0) * smooth(0, MOVE, ct))));
+      setYear(ct >= MOVE - 0.02 ? chs[ci].dataset.range : String(Math.round(y0 + (y1 - y0) * smooth(0, MOVE, ct))));
     }
     // the film dims at the end, handing over to the brain
     dimEl.style.opacity = String(smooth(0.955, 1, q) * 0.85);
