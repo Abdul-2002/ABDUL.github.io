@@ -58,7 +58,7 @@ main,.top,footer{position:relative;z-index:2}
 .btn-solid::before{background:var(--amber)}
 
 /* story: the opening and the timeline share one scroll-driven film of the tree growing */
-.story{position:relative;height:760vh}
+.story{position:relative;height:1300vh}
 .story-pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--void)}
 .story-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .story-shade{position:absolute;inset:0;pointer-events:none;
@@ -156,14 +156,14 @@ main,.top,footer{position:relative;z-index:2}
   .pm-steps{display:none}
 }
 
-/* about */
-.about{position:relative;min-height:100vh;display:flex;align-items:center;padding:14vh var(--pad)}
-.about-in{position:relative;z-index:1;max-width:min(54rem,50vw)}
-.about-brain{position:absolute;top:0;right:0;width:52vw;height:100%}
-.brain-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:pan-y}
+/* about: inside the opening stage, over the brain */
+.brain-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;cursor:grab;touch-action:pan-y}
+.brain-canvas.is-live{pointer-events:auto}
 .brain-canvas:active{cursor:grabbing}
-.brain-cap{position:absolute;left:8%;right:var(--pad);bottom:8vh;margin:0;display:flex;justify-content:space-between;gap:16px;font-size:14px;color:var(--ash);pointer-events:none;font-variant-numeric:tabular-nums}
-.brain-pct{color:var(--amber)}
+.about-layer{position:absolute;left:var(--pad);top:0;bottom:0;width:min(54rem,48vw);display:flex;flex-direction:column;justify-content:center;opacity:0;visibility:hidden;pointer-events:none;will-change:opacity,transform}
+.about-layer.on{visibility:visible}
+.hero-layer{pointer-events:none}
+.hero-layer a,.hero-layer button{pointer-events:auto}
 .manifesto{font-weight:500;font-stretch:104%;font-size:clamp(26px,2.9vw,48px);line-height:1.14;letter-spacing:-.018em;margin:0;text-wrap:pretty}
 .manifesto .word{display:inline-block}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:clamp(36px,6vh,72px) 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
@@ -296,8 +296,6 @@ html:not(.js) .veil{display:none}
 }
 @media (max-width:1199px),(max-aspect-ratio:7/5){.hero-sub{display:none}}
 @media (max-width:1100px){
-  .about-in{max-width:52vw}
-  .brain-hint{display:none}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stats li:nth-child(n+3){border-top:1px solid var(--line);margin-top:18px}
   .rec{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -305,12 +303,12 @@ html:not(.js) .veil{display:none}
   .rec li:nth-child(2n){padding-left:24px;border-left:1px solid var(--line)}
 }
 @media (max-width:900px){
-  .about-in{max-width:none}
-  .about-brain{width:100%;opacity:.42;pointer-events:none}
-  .brain-cap{display:none}
   body{font-size:16px}
   .nav a:not(.keep){display:none}
-  .story{height:680vh}
+  .story{height:1150vh}
+  .about-layer{left:var(--pad);right:var(--pad);width:auto;justify-content:flex-end;padding-bottom:6vh}
+  .manifesto{font-size:clamp(21px,5.8vw,27px)}
+  .about-layer .stats{margin-top:24px}
   .story-shade{background:linear-gradient(0deg,rgba(5,5,7,.96) 0%,rgba(5,5,7,calc(.55 + var(--shade,0)*.4)) 46%,rgba(5,5,7,0) 72%),linear-gradient(180deg,rgba(5,5,7,.55) 0%,rgba(5,5,7,0) 18%)}
   .hero-layer{display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:22px}
   .hero-copy{max-width:none;padding:0;order:3;align-self:stretch}
@@ -376,6 +374,8 @@ html:not(.js) .veil{display:none}
   <div class="story-pin">
     <canvas class="story-canvas" aria-hidden="true"></canvas>
     <div class="story-shade" aria-hidden="true"></div>
+    <div class="story-dim" aria-hidden="true"></div>
+    <canvas class="brain-canvas" role="img" aria-label="Gold light lifts off the lion on his hoodie and gathers into a brain made of neurons, which learns as you read."></canvas>
     <div class="hero-layer">
       <div class="hero-copy">
         <p class="hero-role" data-rise>AI engineer for computer vision, generative and agentic AI</p>
@@ -387,6 +387,14 @@ html:not(.js) .veil{display:none}
         </div>
       </div>
       <h1 class="hero-name"><span class="vh">Abdul Aziz Siddiqui</span><span class="display" aria-hidden="true"><span class="w">ABDUL</span><span class="w">AZIZ</span></span></h1>
+    </div>
+    <div class="about-layer" id="about" aria-label="About">
+      <p class="manifesto">I'm an AI developer who turns models into products. Computer vision that tracks and measures, agents that plan and use tools, and the services that keep them running. I've led teams across time zones, managed annotation teams and worked directly with clients.</p>
+      <ul class="stats">
+        <li><span class="stat-n" data-count="85" data-suffix="%">85%</span><span class="stat-l">less manual analysis on forensic reports</span></li>
+        <li><span class="stat-n" data-count="75" data-suffix="%">75%</span><span class="stat-l">less processing time for 3D generation</span></li>
+        <li><span class="stat-n" data-count="7" data-suffix="+">7+</span><span class="stat-l">people led across time zones on NAK3D</span></li>
+      </ul>
     </div>
     <div class="chapters" id="timeline" aria-label="Timeline">
       <p class="ch-kicker">The tree so far</p>
@@ -447,21 +455,6 @@ html:not(.js) .veil{display:none}
       </ol>
     </div>
     <div class="story-rail" aria-hidden="true"><i></i></div>
-    <div class="story-dim" aria-hidden="true"></div>
-  </div>
-</section>
-
-<section class="about" id="about" aria-label="About">
-  <div class="about-brain">
-    <canvas class="brain-canvas" role="img" aria-label="A brain made of neurons that learns as you read. Drag to turn it, click to send a signal."></canvas>
-  </div>
-  <div class="about-in">
-    <p class="manifesto">I'm an AI developer who turns models into products. Computer vision that tracks and measures, agents that plan and use tools, and the services that keep them running. I've led teams across time zones, managed annotation teams and worked directly with clients.</p>
-    <ul class="stats">
-      <li><span class="stat-n" data-count="85" data-suffix="%">85%</span><span class="stat-l">less manual analysis on forensic reports</span></li>
-      <li><span class="stat-n" data-count="75" data-suffix="%">75%</span><span class="stat-l">less processing time for 3D generation</span></li>
-      <li><span class="stat-n" data-count="7" data-suffix="+">7+</span><span class="stat-l">people led across time zones on NAK3D</span></li>
-    </ul>
   </div>
 </section>
 

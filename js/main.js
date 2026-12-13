@@ -115,7 +115,48 @@ async function makeFilm(canvas) {
     if (frames[want]) drawn = want;
   }
   resize();
-  return { count, last, hello, loadAll, resize, draw, mobile, geo };
+  return { count, last, hello, loadAll, resize, draw, mobile, geo, load, at };
+}
+
+/* ---------- the journey's targets, read from the film itself ---------- */
+// every neuron gets a spot on the gold lion of the opening frame and a spot on the roots of the roots frame,
+// so the light lifts exactly off the print and lands exactly on the roots the film then shows
+async function journeyTargets(film, n, rootsFrame) {
+  const [i0, iS, iR] = await Promise.all([film.load(film.at(0)), film.load(film.at(12)), film.load(film.at(rootsFrame))]);
+  if (!i0 || !iS || !iR) throw new Error('frames missing');
+  const W = Math.min(800, i0.naturalWidth), H = Math.round(W * i0.naturalHeight / i0.naturalWidth);
+  const read = (im) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H); return g.getImageData(0, 0, W, H).data; };
+  const d0 = read(i0), dS = read(iS), dR = read(iR);
+  // the print and the roots are gold: warm, saturated and bright; skin is warm too but carries more blue
+  const gold = (d, k) => { const r = d[k], g = d[k + 1], b = d[k + 2]; return r > 105 && g > 0.42 * r && g < 0.93 * r && b < 0.55 * r; };
+  const g0 = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) g0[i] = gold(d0, i * 4) ? 1 : 0;
+  const near0 = (x, y) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < H && g0[yy * W + xx]) return true; } return false; };
+  // the neck under warm light is as gold as the print, so it is left out by place (from face detection on the first frame)
+  const NECK = film.mobile ? [0.40, 0.25, 0.66, 0.37] : [0.58, 0.25, 0.668, 0.375];
+  const lion = [], root = [];
+  let lx = 0, ly = 0, ln = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, k = i * 4;
+    const throat = x > W * NECK[0] && x < W * NECK[2] && y > H * NECK[1] && y < H * NECK[3];
+    if (g0[i] && !throat && y > H * 0.28 && y < H * 0.86) lion.push(x, y);
+    if (gold(dR, k) && !near0(x, y)) root.push(x, y);
+    if (gold(dS, k) && !near0(x, y)) { lx += x; ly += y; ln++; }
+  }
+  if (lion.length < 100 || root.length < 100) throw new Error('too few target pixels');
+  const land = ln ? [lx / ln / W, ly / ln / H] : [root[0] / W, root[1] / H];
+  let s = 98765; const rnd = () => ((s = (s * 1103515245 + 12345) >>> 0) / 4294967296);
+  const L = new Float32Array(n * 2), Rt = new Float32Array(n * 3);
+  const nl = lion.length / 2, nr = root.length / 2;
+  let far = 0;
+  for (let j = 0; j < nr; j++) far = Math.max(far, Math.hypot(root[j * 2] / W - land[0], (root[j * 2 + 1] / H - land[1]) * H / W));
+  for (let i = 0; i < n; i++) {
+    const a = (rnd() * nl) | 0, b = (rnd() * nr) | 0;
+    L[i * 2] = (lion[a * 2] + rnd()) / W; L[i * 2 + 1] = (lion[a * 2 + 1] + rnd()) / H;
+    const rx = (root[b * 2] + rnd()) / W, ry = (root[b * 2 + 1] + rnd()) / H;
+    Rt[i * 3] = rx; Rt[i * 3 + 1] = ry; Rt[i * 3 + 2] = Math.min(1, Math.hypot(rx - land[0], (ry - land[1]) * H / W) / (far || 1));
+  }
+  return { lion: L, root: Rt, land };
 }
 
 /* ---------- boot ---------- */
@@ -144,10 +185,31 @@ async function boot() {
   const story = $('.story'), heroLayer = $('.hero-layer'), chapters = $('.chapters'), shade = $('.story-shade'), rail = $('.story-rail');
   const chs = $$('.ch'), yearBox = $('.ch-year');
   const N = chs.length;
-  // where each chapter sits on the scroll (0..1 across the story), and the film frame for each moment
-  const START = 0.1, END = 0.94;
+  // one pinned stage, one scroll: the opening; the lion on his hoodie lifts off as light and gathers into a brain;
+  // the brain learns as the About words light up; it folds into a seed that drops to the ground; the seed bursts
+  // into roots, and the film takes over and grows the tree through the timeline. Each range is a share of the stage scroll.
+  const P = {
+    heroOut: [0.015, 0.055], show: [0.02, 0.04], lift: [0.03, 0.11], dim: [0.03, 0.095],
+    aboutIn: [0.085, 0.115], read: [0.12, 0.30], aboutOut: [0.355, 0.385],
+    seed: [0.36, 0.415], fall: [0.405, 0.45], root: [0.45, 0.50], filmIn: [0.465, 0.515], hide: [0.495, 0.535],
+  };
+  const START = 0.535, END = 0.955;
   const MOVE = 0.35; // share of each chapter spent moving the film; the rest is a rest for reading
-  const key = (i) => film.hello + (film.last - film.hello) * (0.06 + 0.94 * (i + 1) / N); // frame where chapter i rests
+  const ROOTS = Math.min(film.last, 32); // source frame where the roots have spread along the ground
+  const key = (i) => ROOTS + (film.last - ROOTS) * (i + 1) / N; // frame where chapter i rests (key(-1) is the roots)
+  const span = (END - START) / N;
+  const aboutLayer = $('.about-layer'), brainCanvas = $('.brain-canvas');
+  const navAbout = $('.nav a[href="#about"]'), navTl = $('.nav a[href="#timeline"]');
+  const journey = { lift: 0, seedK: 0, fall: 0, root: 0, alpha: 0, train: 0 };
+  let manTween = null, countsDone = false;
+  const counts = () => {
+    if (countsDone) return; countsDone = true;
+    $$('.about-layer [data-count]').forEach(el => {
+      const end = +el.dataset.count, dec = +(el.dataset.dec || 0), suf = el.dataset.suffix || '';
+      if (reduce) { el.textContent = end.toFixed(dec) + suf; return; }
+      const o = { v: 0 }; gsap.to(o, { v: end, duration: 1.6, ease: 'power3.out', onUpdate: () => { el.textContent = o.v.toFixed(dec) + suf; } });
+    });
+  };
   const years = chs.map(li => +li.dataset.year);
   const dimEl = $('.story-dim');
   let storyST = ScrollTrigger.create({ trigger: story, start: 'top top', end: 'bottom bottom' });
@@ -169,16 +231,31 @@ async function boot() {
     const p = storyST.progress;
     pSmooth = reduce ? p : pSmooth + (p - pSmooth) * (1 - Math.exp(-dt * 9));
     const q = pSmooth;
-    // the film moves between chapters and rests while a chapter is read
-    const span = (END - START) / N;
+    // the film: him at the opening, hidden while the brain has the stage, back with the roots, then the tree grows
+    // and rests while each chapter is read
     const ci = clamp(Math.floor((q - START) / span), 0, N - 1);
     const ct = (q - START - span * ci) / span;
-    const fScroll = q < START ? key(-1) * smooth(0.04, START, q) + film.hello * (1 - smooth(0.04, START, q))
-      : key(ci - 1) + (key(ci) - key(ci - 1)) * smooth(0, MOVE, ct);
+    const fScroll = q < P.root[0] - 0.03 ? film.hello : q < START ? ROOTS : key(ci - 1) + (key(ci) - key(ci - 1)) * smooth(0, MOVE, ct);
     const f = hello.done || q > 0.02 ? fScroll : hello.f;
     film.draw(f);
-    // opening fades and lifts away
-    const out = smooth(0.02, 0.09, q);
+    // the journey of the light, read by the brain each frame
+    journey.lift = smooth(P.lift[0], P.lift[1], q);
+    journey.seedK = smooth(P.seed[0], P.seed[1], q);
+    journey.fall = smooth(P.fall[0], P.fall[1], q);
+    journey.root = smooth(P.root[0], P.root[1], q);
+    journey.alpha = smooth(P.show[0], P.show[1], q) * (1 - smooth(P.hide[0], P.hide[1], q));
+    const manP = clamp((q - P.read[0]) / (P.read[1] - P.read[0]));
+    journey.train = manP > 0.985 ? 1 : manP;
+    if (manTween) manTween.progress(manP);
+    // about: the words sit on the left while the brain learns on the right
+    const aIn = smooth(P.aboutIn[0], P.aboutIn[1], q), aOut = smooth(P.aboutOut[0], P.aboutOut[1], q), ao = aIn * (1 - aOut);
+    aboutLayer.style.opacity = String(ao);
+    aboutLayer.style.transform = `translateY(${((1 - aIn) * 28 - aOut * 28).toFixed(1)}px)`;
+    aboutLayer.classList.toggle('on', ao > 0.01);
+    brainCanvas.classList.toggle('is-live', ao > 0.6);
+    if (ao > 0.6) counts();
+    // the opening fades out first, then the film dims to black as the light lifts off the lion
+    const out = smooth(P.heroOut[0], P.heroOut[1], q);
     heroLayer.style.opacity = String(1 - out);
     heroLayer.style.transform = `translateY(${(-out * 60).toFixed(1)}px)`;
     heroLayer.style.visibility = out > 0.99 ? 'hidden' : 'visible';
@@ -201,8 +278,12 @@ async function boot() {
       const y0 = ci > 0 ? years[ci - 1] : years[0], y1 = years[ci];
       setYear(String(Math.round(y0 + (y1 - y0) * smooth(0, MOVE, ct))));
     }
-    // the film dims at the end, handing over to the brain
-    dimEl.style.opacity = String(smooth(0.955, 1, q) * 0.85);
+    // the film dims while the brain has the stage, comes back with the roots, and dims again at the end
+    dimEl.style.opacity = String(Math.max(smooth(P.dim[0], P.dim[1], q) * (1 - smooth(P.filmIn[0], P.filmIn[1], q)), smooth(0.955, 1, q) * 0.85));
+    // nav underline for the two parts that live on this stage
+    const onStage = story.getBoundingClientRect().bottom > innerHeight * 0.5;
+    navAbout?.classList.toggle('is-on', onStage && q > P.aboutIn[0] && q < P.aboutOut[1]);
+    navTl?.classList.toggle('is-on', onStage && q > P.root[0]);
   }
 
   // nav "Timeline" scrolls to the first chapter, not the top of the film
@@ -210,13 +291,14 @@ async function boot() {
     const id = a.getAttribute('href'); if (id.length < 2) return;
     e.preventDefault();
     history.replaceState(null, '', id);
-    if (id === '#timeline') { const top = story.getBoundingClientRect().top + scrollY; scrollToTarget(top + (story.offsetHeight - innerHeight) * (START + 0.02)); return; }
+    const stageAt = (qq) => story.getBoundingClientRect().top + scrollY + (story.offsetHeight - innerHeight) * qq;
+    if (id === '#timeline') { scrollToTarget(stageAt(START + span * 0.6)); return; }
+    if (id === '#about') { scrollToTarget(stageAt(P.read[1] + 0.012)); return; }
     if (id === '#top') { scrollToTarget(0); return; }
     const el = $(id); if (el) scrollToTarget(el);
   }));
 
-  /* ----- about: words light up as you read ----- */
-  const aboutST = ScrollTrigger.create({ trigger: '#about', start: 'top top', end: '+=110%', pin: true });
+  /* ----- about: words light up as you read (driven by the stage, above) ----- */
   const mm = gsap.matchMedia();
   let workTween = null;
   mm.add('(min-width: 900px)', () => {
@@ -225,32 +307,28 @@ async function boot() {
     workTween = gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: '#work', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: reduce ? true : 0.8, invalidateOnRefresh: true } });
     return () => { workTween = null; };
   });
-  let manTween = null, manP = 0;
   SplitText.create($('.manifesto'), {
     type: 'words', wordsClass: 'word', autoSplit: true,
-    onSplit(self) { manTween = gsap.fromTo(self.words, { opacity: 0.14 }, { opacity: 1, ease: 'none', stagger: 0.1, paused: true }); manTween.progress(aboutST.progress); return manTween; },
+    onSplit(self) { manTween = gsap.fromTo(self.words, { opacity: 0.14 }, { opacity: 1, ease: 'none', stagger: 0.1, paused: true }); return manTween; },
   });
 
   /* ----- about: a brain that learns as the manifesto is read ----- */
   let brain = null;
   const pct = $('.brain-pct');
   let shownPct = -1;
-  mountBrain($('.brain-canvas'), { reduce: false, host: $('#about') }).then((b) => {
+  const brainLayout = (w, h) => isNarrow()
+    ? { cx: w * 0.5, cy: h * 0.27, sc: Math.min(w * 0.36, h * 0.2) }
+    : { cx: w * 0.745, cy: h * 0.48, sc: Math.min(w * 0.19, h * 0.42) };
+  mountBrain(brainCanvas, { reduce: false, host: $('.story-pin'), layout: brainLayout }).then(async (b) => {
     brain = b;
-    const box = $('.about-brain');
-    new IntersectionObserver(([en]) => b.setVisible(en.isIntersecting), { rootMargin: '10% 0px' }).observe(box);
-  }).catch((err) => { console.warn('brain unavailable', err); $('.about-brain').hidden = true; });
+    try { const t = await journeyTargets(film, b.count, ROOTS); b.setTargets(t.lion, t.root, t.land); }
+    catch (err) { console.warn('journey targets unavailable', err); }
+  }).catch((err) => { console.warn('brain unavailable', err); brainCanvas.hidden = true; });
 
   /* ----- projects: each card opens the full story ----- */
   // the brain, the project films and the games are things people choose to interact with, so they run even when the system asks for reduced motion
   mountProjects({ lenis, reduce: false });
   const off = mountOff(false);
-
-  /* ----- handovers between sections ----- */
-  gsap.fromTo('.brain-canvas', { opacity: 0.08, scale: 0.94 }, { opacity: 1, scale: 1, ease: 'none', scrollTrigger: { trigger: '#about', start: 'top 85%', end: 'top top', scrub: true } });
-  mm.add('(min-width: 900px)', () => {
-    gsap.fromTo('.about-brain', { opacity: 1 }, { opacity: 0.1, ease: 'none', immediateRender: false, scrollTrigger: { trigger: '#work', start: 'top bottom', end: 'top 25%', scrub: true } });
-  });
 
   /* ----- headings, reveals, numbers ----- */
   // with reduced motion the headings and blocks simply show, so nothing can stay hidden
@@ -262,17 +340,16 @@ async function boot() {
   if (!reduce) ScrollTrigger.batch('[data-reveal]', { start: 'top 88%', once: true, onEnter: (b) => gsap.fromTo(b, { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 1, ease: 'expo.out', stagger: 0.08, overwrite: true }) });
   ScrollTrigger.batch('.card', { start: 'top 90%', once: true, onEnter: (b) => isNarrow() && gsap.fromTo(b, { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 1, ease: 'expo.out' }) });
   $$('[data-count]').forEach(el => {
+    if (el.closest('.about-layer')) return; // counted when About comes on stage
     const end = +el.dataset.count, dec = +(el.dataset.dec || 0), suf = el.dataset.suffix || '';
     if (reduce) { el.textContent = end.toFixed(dec) + suf; return; }
     ScrollTrigger.create({ trigger: el, start: 'top 90%', once: true, onEnter: () => { const o = { v: 0 }; gsap.to(o, { v: end, duration: 1.6, ease: 'power3.out', onUpdate: () => { el.textContent = o.v.toFixed(dec) + suf; } }); } });
   });
 
   // nav underline
-  const navMap = { '#timeline': () => [story, START], '#about': '#about', '#work': '#work', '#toolkit': '#toolkit', '#contact': '#contact' };
-  $$('.nav a').forEach(a => {
-    const href = a.getAttribute('href');
-    if (href === '#timeline') ScrollTrigger.create({ trigger: story, start: () => 'top+=' + Math.round((story.offsetHeight - innerHeight) * START) + ' 50%', end: 'bottom 50%', onToggle: (s) => a.classList.toggle('is-on', s.isActive) });
-    else if (navMap[href]) ScrollTrigger.create({ trigger: href, start: 'top 50%', end: 'bottom 50%', onToggle: (s) => a.classList.toggle('is-on', s.isActive) });
+  ['#work', '#toolkit', '#contact'].forEach(href => {
+    const a = $(`.nav a[href="${href}"]`);
+    if (a && $(href)) ScrollTrigger.create({ trigger: href, start: 'top 50%', end: 'bottom 50%', onToggle: (s) => a.classList.toggle('is-on', s.isActive) });
   });
 
   // contact: the tree loop plays only while it is on screen
@@ -294,11 +371,13 @@ async function boot() {
   gsap.ticker.add(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
     renderStory(dt);
-    if (manTween) { const p = aboutST.progress; manP = reduce ? p : manP + (p - manP) * 0.12; manTween.progress(manP); }
     if (brain) {
       // the brain learns in step with the words: the last word lit is the moment it is fully trained
-      const t = Math.min(1, manP > 0.985 ? 1 : manP);
+      const t = journey.train;
       brain.setTrain(t);
+      brain.setJourney(journey);
+      brain.setGeo(film.geo.x, film.geo.y, film.geo.w, film.geo.h);
+      brain.setVisible(journey.alpha > 0.002);
       brain.scroll(lenis ? lenis.velocity : (scrollY - (window.__lastY ?? scrollY)));
       window.__lastY = scrollY;
       brain.tick(dt);
