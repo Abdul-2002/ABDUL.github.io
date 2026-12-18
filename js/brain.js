@@ -352,3 +352,4 @@ export async function mountBrain(canvas, opts = {}) {
     still() { state.train = 1; frame(0.016); },
   };
 }
+
