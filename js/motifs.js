@@ -83,7 +83,7 @@ M.forensic = (g, w, h, t, s) => {
   if (filled >= 10) dots(g, ring, AMBER);
 };
 
-// NAK3D: a 3D shape builds itself from the bottom up and turns
+// Photo to 3D: a 3D shape builds itself from the bottom up and turns
 M.mesh = (g, w, h, t, s) => {
   const p = w / 150;
   if (!s.pts) {

@@ -31,9 +31,9 @@ export const PROJECTS = {
     ],
     stack: ['RAG', 'LLMs', 'Multimodal', 'Web research'],
   },
-  nak3d: {
-    title: 'NAK3D', where: 'AskGalore', when: '2024 to 2025',
-    video: 'assets/demo/nak3d.mp4', poster: 'assets/thumbs/nak3d.webp', videoLabel: 'How NAK3D works, step by step',
+  photo3d: {
+    title: 'Photo to 3D', where: 'AskGalore', when: '2024 to 2025',
+    video: 'assets/demo/photo3d.mp4', poster: 'assets/thumbs/photo3d.webp', videoLabel: 'How Photo to 3D works, step by step',
     lede: 'One photo in, a game ready 3D version of you out, wearing the clothes you had on.',
     sections: [
       ['What it does', [

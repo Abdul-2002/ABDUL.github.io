@@ -159,7 +159,7 @@ const SCENES = {
       K.text('under 1 hour', 470, 180, { size: 18, color: C.amber, weight: 700, alpha: seg(t, 0.65, 0.85) });
     } },
   ],
-  nak3d: [
+  photo3d: [
     { cap: 'The user takes one photo of themselves.', draw(g, K, t) {
       const p = ease(seg(t, 0, 0.5)); K.rr(240, 50, 160, 280, 14); g.fillStyle = C.panel; g.fill(); g.strokeStyle = C.dim; g.stroke();
       K.person(320, 200, 1.35, p);
