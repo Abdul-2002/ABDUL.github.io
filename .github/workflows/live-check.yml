@@ -1,0 +1,44 @@
+name: Live site check
+
+# Runs after every GitHub Pages publish, every 3 hours, and on demand.
+# 1. Every file on the live site must match the repo byte for byte. If not, Pages is asked to publish again.
+# 2. The site must open and work in a real browser, on a laptop and a phone size.
+# A failed run sends the repo owner GitHub's usual failure email.
+
+on:
+  workflow_run:
+    workflows: ["pages-build-deployment"]
+    types: [completed]
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+
+concurrency:
+  group: live-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Every live file matches the repo (republishes if not)
+        run: node .github/scripts/check-files.mjs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+      - name: Install a browser
+        run: |
+          npm init -y >/dev/null
+          npm i --no-save --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+      - name: The site opens and works in a real browser
+        run: node .github/scripts/smoke.mjs

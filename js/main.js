@@ -5,6 +5,7 @@ import { mountBrain } from './brain.js';
 import { mountProjects } from './projects.js';
 import { mountOff } from './off.js';
 
+window.__aasBoot = true; // every script downloaded and started (the safety net in index.html watches for this)
 const { gsap, ScrollTrigger, SplitText } = window;
 gsap.registerPlugin(ScrollTrigger, SplitText);
 

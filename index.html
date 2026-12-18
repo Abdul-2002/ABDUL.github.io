@@ -272,6 +272,16 @@ html.has-cursor .cursor{opacity:1}
 
 /* intro veil */
 .veil{position:fixed;inset:0;z-index:30;background:var(--void);display:grid;place-items:center;transition:opacity 1s ease .1s,visibility 1s .1s}
+/* plain view, used when scripts are off or fail to start: the film becomes a photo and the timeline a list */
+html:not(.js) .story{height:auto}
+html:not(.js) .story-pin{position:relative;height:auto;overflow:visible}
+html:not(.js) .story-canvas,html:not(.js) .story-shade,html:not(.js) .story-rail,html:not(.js) .story-dim,html:not(.js) .story-load,html:not(.js) .ch-year{display:none}
+html:not(.js) .hero-layer{position:relative;height:100vh;height:100svh;background:linear-gradient(90deg,rgba(5,5,7,.88),rgba(5,5,7,.25) 55%,rgba(5,5,7,0)),url(assets/seq/d/000.webp) 62% 15%/cover no-repeat}
+html:not(.js) .chapters{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:auto;max-width:46rem;padding:12vh var(--pad) 4vh;opacity:1;pointer-events:auto}
+html:not(.js) .ch-list{min-height:0;height:auto}
+html:not(.js) .ch{position:static;opacity:1;visibility:visible;margin-bottom:9vh}
+@media (max-width:900px){html:not(.js) .hero-layer{background-image:linear-gradient(0deg,rgba(5,5,7,.9),rgba(5,5,7,.2) 60%),url(assets/seq/m/000.webp);background-position:center top}}
+html:not(.js) .ch::before{content:attr(data-range);display:block;font-weight:800;font-stretch:125%;font-size:clamp(40px,4.4vw,72px);line-height:.9;letter-spacing:-.04em;margin-bottom:.3em}
 .veil p{margin:0;font-size:14px;color:var(--ash);font-variant-numeric:tabular-nums}
 html.is-ready .veil{opacity:0;visibility:hidden}
 html:not(.js) .veil{display:none}
@@ -640,5 +650,27 @@ html:not(.js) .veil{display:none}
   </div>
 </dialog>
 <script type="module" src="js/main.js"></script>
+<script>
+/* safety net: if the site's scripts cannot start (a broken or stale download), fetch fresh copies and reload once;
+   if they still cannot start, show the plain view instead of leaving visitors on the loading screen */
+(function () {
+  var root = document.documentElement, KEY = 'aas-recover', done = false;
+  var files = ['js/main.js', 'js/brain.js', 'js/projects.js', 'js/projects-data.js', 'js/off.js', 'js/portrait.js', 'js/motifs.js', 'vendor/lenis/lenis.js'];
+  function started() { return window.__aasBoot || root.classList.contains('is-ready'); }
+  function recover() {
+    if (done || started()) return; done = true;
+    var tried = false; try { tried = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
+    if (!tried && window.fetch && window.Promise) {
+      try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
+      Promise.all(files.map(function (f) { return fetch(f, { cache: 'reload' }).catch(function () {}); })).then(function () { location.reload(); });
+      return;
+    }
+    root.className = '';
+  }
+  window.addEventListener('error', function (e) { if (e && /SyntaxError|import|export|module/i.test(String(e.message))) setTimeout(recover, 400); }, true);
+  setTimeout(recover, 25000);
+  var t = setInterval(function () { if (root.classList.contains('is-ready')) { clearInterval(t); try { sessionStorage.removeItem(KEY); } catch (e) {} } }, 1000);
+})();
+</script>
 </body>
 </html>
