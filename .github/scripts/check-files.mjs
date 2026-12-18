@@ -36,14 +36,22 @@ async function settle(list, minutes) {
   }
 }
 
+async function republish() {
+  const r = await fetch(`https://api.github.com/repos/${process.env.REPO}/pages/builds`, {
+    method: 'POST', headers: { authorization: `Bearer ${process.env.GH_TOKEN}`, accept: 'application/vnd.github+json' },
+  });
+  console.log(`Republish request: ${r.status} ${r.ok ? 'accepted' : await r.text()}`);
+  return r.ok;
+}
+if (process.env.FORCE_REPUBLISH === 'true') {
+  if (!(await republish())) { console.error('GitHub refused the republish request.'); process.exit(1); }
+  await sleep(120e3);
+}
 console.log(`Checking ${files.length} files at ${BASE}`);
 let left = await settle(files, process.env.SETTLE_MIN ? +process.env.SETTLE_MIN : 12); // GitHub's CDN may keep an old copy for up to 10 minutes
 if (left.length && process.env.GH_TOKEN && process.env.REPO) {
   console.log(`Still wrong after waiting: ${left.join(', ')}\nAsking GitHub Pages to publish again.`);
-  const r = await fetch(`https://api.github.com/repos/${process.env.REPO}/pages/builds`, {
-    method: 'POST', headers: { authorization: `Bearer ${process.env.GH_TOKEN}`, accept: 'application/vnd.github+json' },
-  });
-  console.log(`Republish request: ${r.status}`);
+  await republish();
   await sleep(120e3);
   left = await settle(left, 14);
 }

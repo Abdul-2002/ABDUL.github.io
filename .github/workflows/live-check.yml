@@ -12,6 +12,11 @@ on:
   schedule:
     - cron: "17 */3 * * *"
   workflow_dispatch:
+    inputs:
+      republish:
+        description: "Ask GitHub Pages to publish again before checking"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +40,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
+          FORCE_REPUBLISH: ${{ inputs.republish }}
       - name: Install a browser
         run: |
           npm init -y >/dev/null
